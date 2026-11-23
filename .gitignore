@@ -1,0 +1,10 @@
+__pycache__/
+.pytest_cache/
+.ipynb_checkpoints/
+run/
+eval/
+work/
+*.npy
+*.pth
+*.pt
+train.log
