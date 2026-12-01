@@ -34,8 +34,8 @@ PREPARE_MD = """# 1 · Prepare the data
 This notebook prepares P3M-10k twice for the two training notebooks, which can then work without the original zip and
 without Internet. It downloads the dataset from the link of its official repository
 ([JizhiziLi/P3M](https://github.com/JizhiziLi/P3M)), resizes every image and alpha matte to 320 × 320 for the
-segmentation networks, and also packs every image at high resolution, together with the test trimaps, for the matting
-networks and for the evaluation at the original resolution. Both versions hold out the same 500 training images, which
+segmentation architectures, and also packs every image at high resolution, together with the test trimaps, for the matting
+architectures and for the evaluation at the original resolution. Both versions hold out the same 500 training images, which
 serve to choose the best epoch.
 
 Since the download needs Internet but no GPU, the notebook runs with the accelerator set to **None** and **Internet**
@@ -199,12 +199,12 @@ THESIS_MD = """# 2 · Train and evaluate the baselines
 
 This notebook trains the three baselines of the study one after the other on Kaggle's two T4s, namely the EfficientNet
 U-Net of the thesis, U²-Net and U-Net, and then scores each of them on the two P3M-10k test sets, first at 320 × 320 and
-then at the original resolution of every image, where the networks of `3_segmentation_and_matting` are scored too. All
+then at the original resolution of every image, where the architectures of `3_segmentation_and_matting` are scored too. All
 three follow the same protocol, with 320 × 320 images, batches of 10 images split over the two GPUs, Adam with a
 learning rate of 1e-4 and 20 epochs, after each of which the 500 held-out training images are scored so that the
 weights of the best epoch can be kept.
 
-| Model | Network |
+| Model | Architecture |
 |---|---|
 | `effunet` | the EfficientNet U-Net, with an EfficientNet-B0 encoder, a residual U-Net decoder and deep supervision |
 | `u2net` | U²-Net (Qin et al., 2020) |
@@ -268,13 +268,13 @@ notebook("2_baselines.ipynb", [nbf.v4.new_markdown_cell(THESIS_MD),
 # ---------------------------------------------------------------------------------------------------------------
 #  3 · Stronger networks and matting
 # ---------------------------------------------------------------------------------------------------------------
-BEYOND_MD = """# 3 · Train and evaluate the stronger networks and the matting networks
+BEYOND_MD = """# 3 · Train and evaluate the segmentation and matting architectures
 
-This notebook trains the four networks of the study one after the other on Kaggle's two T4s, with the same protocol as
+This notebook trains the four architectures of the study one after the other on Kaggle's two T4s, with the same protocol as
 the baselines, and then evaluates them and draws the figures of the study. The first two keep the binary masks of the
-thesis but use a stronger network, and the last two predict soft alpha mattes instead.
+thesis but use a stronger architecture, and the last two predict soft alpha mattes instead.
 
-| Model | Network |
+| Model | Architecture |
 |---|---|
 | `s1` | a ConvNeXt-Tiny encoder pretrained on ImageNet, with the decoder of the thesis, at 320 × 320 |
 | `s2` | S1 with a new decoder that adds pyramid pooling, attention-gated skip connections and an image reference at every level |
@@ -283,17 +283,17 @@ thesis but use a stronger network, and the last two predict soft alpha mattes in
 
 S1 and S2 are scored at 320 × 320 and at the original resolution, while M1 and M2 are scored at the original resolution
 only. M2 is then scored twice more on the same weights, once with its refiner turned off and once with the refiner's
-output kept only on the edge band, which measures what the refiner adds. Finally, the study compares every network
+output kept only on the edge band, which measures what the refiner adds. Finally, the study compares every architecture
 scored at the original resolution, including the three baselines of `2_baselines`.
 
 The notebook runs with the accelerator set to **GPU T4 x2** and reads two inputs, the dataset made by `1_prepare_data`,
 found under **Datasets**, and the output of `2_baselines`, found under **Notebooks**, both added through **Add Input**
 and **Your Work**. As in `2_baselines`, a version that ends with `NOT FINISHED` continues where it stopped once its
 output is added as an input as well and **Save & Run All** is run again, and the same step adds new evaluations
-without training the networks again.
+without training the models again.
 
 At the end, the weights and logs are in `run/`, the scores at 320 × 320 in `eval/`, the full-resolution scores of every
-network in `study/`, and the figures of the study in `images/`, next to the training logs."""
+architecture in `study/`, and the figures of the study in `images/`, next to the training logs."""
 
 BEYOND_RUN = """
 import numpy as np
@@ -333,7 +333,9 @@ if done:                                          # 4. the study: every model sc
     summaries = {m: json.load(open(os.path.join(STUDY, f"{m}_full_summary.json"))) for m in Fg.STUDY
                  if os.path.exists(os.path.join(STUDY, f"{m}_full_summary.json"))}
     os.makedirs(IMAGES, exist_ok=True)
-    Fg.progression(summaries, os.path.join(IMAGES, "sad_by_network.png"))
+    Fg.segmentation_architectures(os.path.join(IMAGES, "segmentation_architectures.png"))
+    Fg.matting_architectures(os.path.join(IMAGES, "matting_architectures.png"))
+    Fg.progression(summaries, os.path.join(IMAGES, "sad_by_architecture.png"))
     Fg.error_split(summaries, os.path.join(IMAGES, "error_split.png"))
     Fg.per_image(os.path.join(STUDY, "m1_p500np_full.csv"), os.path.join(STUDY, "m2_p500np_full.csv"), "m1", "m2",
                  "P3M-500-NP", os.path.join(IMAGES, "m1_vs_m2.png"))

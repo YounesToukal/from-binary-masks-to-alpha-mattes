@@ -129,18 +129,114 @@ def architecture(path):
     plt.close(fig)
 
 
+def _diagram(size, xlim, ylim):
+    """an empty canvas for a block diagram, with helpers that draw a rounded box and an arrow"""
+    from matplotlib.patches import FancyBboxPatch
+    fig, ax = plt.subplots(figsize=size)
+    ax.set_xlim(*xlim); ax.set_ylim(*ylim); ax.axis("off")
+
+    def box(x, y, w, text, colors, h=0.62, size=8.5, lw=1.2):
+        ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.02,rounding_size=0.08",
+                                    fc=colors[0], ec=colors[1], lw=lw))
+        ax.text(x, y, text, ha="center", va="center", fontsize=size, color=INK)
+
+    def arrow(x0, y0, x1, y1, dashed=False, color=MUTED):
+        ax.annotate("", (x1, y1), (x0, y0), arrowprops=dict(arrowstyle="-|>", color=color, lw=1.1,
+                                                           ls=(0, (3, 2)) if dashed else "-", shrinkA=0, shrinkB=0))
+    return fig, ax, box, arrow
+
+
+ENC_COLORS, DEC_COLORS, GREY_COLORS = ("#dbe9f9", "#2a78d6"), ("#fbe1d6", "#eb6834"), ("#f1f0ec", "#8a8984")
+NEW_COLORS = ("#e6e2fa", "#6250d6")                  # what S2 adds to S1, and what M2 adds to M1
+
+
+def segmentation_architectures(path):
+    """S1 and S2 drawn as a U, with the ConvNeXt-Tiny encoder going down on the left, the decoder going up on the right,
+    and the three additions of S2 in purple"""
+    fig, ax, box, arrow = _diagram((7.4, 5.2), (0, 10.4), (-0.35, 7.3))
+    ys = {1: 6.4, 2: 5.3, 3: 4.2, 4: 3.1, 5: 2.0, 6: 0.6}
+    xe, xd, w, xr = 1.9, 6.3, 2.2, 9.3
+    enc = {2: ("1/2", 32), 3: ("1/4", 96), 4: ("1/8", 192), 5: ("1/16", 384)}
+    dec = {2: 32, 3: 64, 4: 128, 5: 256}
+    box(xe, ys[1], w, "Input image\n320 × 320", GREY_COLORS)
+    box(xd, ys[1], w, "Level 1 · 16 ch", DEC_COLORS)
+    box(xr, ys[1], 1.5, "Mask", GREY_COLORS)
+    arrow(xe + w / 2, ys[1], xd - w / 2, ys[1], dashed=True)
+    arrow(xd + w / 2, ys[1], xr - 0.75, ys[1])
+    arrow(xe, ys[1] - 0.31, xe, ys[2] + 0.31)
+    for n in (2, 3, 4, 5):
+        scale, c = enc[n]
+        box(xe, ys[n], w, f"Level {n} · {scale} · {c} ch" + ("\n(stem)" if n == 2 else ""), ENC_COLORS,
+            size=8 if n == 2 else 8.5)
+        box(xd, ys[n], w, f"Level {n} · {dec[n]} ch", DEC_COLORS)
+        arrow(xe + w / 2, ys[n], xd - w / 2, ys[n], dashed=True)
+        gx = (xe + xd) / 2
+        ax.add_patch(plt.Circle((gx, ys[n]), 0.2, fc=NEW_COLORS[0], ec=NEW_COLORS[1], lw=1.2, zorder=3))
+        ax.text(gx, ys[n], "AG", ha="center", va="center", fontsize=6.5, color=NEW_COLORS[1], zorder=4)
+        if n < 5:
+            arrow(xe, ys[n] - 0.31, xe, ys[n + 1] + 0.31)
+        arrow(xd, ys[n] + 0.31, xd, ys[n - 1] - 0.31)
+        arrow(xr - 0.4, ys[n], xd + w / 2, ys[n], color=NEW_COLORS[1])
+    box(xr, (ys[2] + ys[5]) / 2, 0.8, "Image\nreference\n(pixel\nunshuffle)", NEW_COLORS, h=ys[2] - ys[5] + 0.62, size=7.5)
+    box(xe, ys[6], w, "Level 6 · 1/32 · 768 ch", ENC_COLORS)
+    box(xd, ys[6], w, "Pyramid pooling", NEW_COLORS)
+    arrow(xe, ys[5] - 0.31, xe, ys[6] + 0.31)
+    arrow(xe + w / 2, ys[6], xd - w / 2, ys[6], color=NEW_COLORS[1])
+    arrow(xd, ys[6] + 0.31, xd, ys[5] - 0.31)
+    ax.text(xe, 7.05, "Encoder · ConvNeXt-Tiny (ImageNet)", ha="center", fontsize=9, color=ENC_COLORS[1], weight="bold")
+    ax.text(xd, 7.05, "Decoder", ha="center", fontsize=9, color=DEC_COLORS[1], weight="bold")
+    ax.text(xr, 7.05, "Added in S2", ha="center", fontsize=9, color=NEW_COLORS[1], weight="bold")
+    ax.text(5.2, -0.3, "S1 has the grey, blue and orange blocks only, and S2 adds the purple ones. AG marks an attention gate "
+            "on a skip connection.", ha="center", fontsize=7.5, color=MUTED)
+    fig.savefig(path)
+    plt.close(fig)
+
+
+def matting_architectures(path):
+    """M1 and M2 as a flow from left to right, with the glance and focus heads of M1 on the top row and the refiner that
+    M2 adds on the bottom row, in purple"""
+    fig, ax, box, arrow = _diagram((7.4, 3.9), (0, 10.4), (0.4, 5.55))
+    y1, y2 = 3.85, 1.0
+    box(0.95, y1, 1.6, "Image\n512 × 512", GREY_COLORS, h=0.8)
+    box(2.95, y1, 1.8, "S2 encoder\nand decoder", ENC_COLORS, h=0.8)
+    box(5.1, y1 + 0.75, 1.9, "Glance head\nbackground, transition,\nforeground", DEC_COLORS, h=0.95, size=7.5)
+    box(5.1, y1 - 0.75, 1.9, "Focus head\nalpha of the\ntransition band", DEC_COLORS, h=0.95, size=7.5)
+    box(7.3, y1, 1.6, "Fusion", DEC_COLORS, h=0.8)
+    box(9.35, y1, 1.6, "Alpha matte\n512 × 512", GREY_COLORS, h=0.8)
+    arrow(1.75, y1, 2.05, y1)
+    arrow(3.85, y1 + 0.15, 4.15, y1 + 0.6)
+    arrow(3.85, y1 - 0.15, 4.15, y1 - 0.6)
+    arrow(6.05, y1 + 0.6, 6.5, y1 + 0.15)
+    arrow(6.05, y1 - 0.6, 6.5, y1 - 0.15)
+    arrow(8.1, y1, 8.55, y1)
+    box(0.95, y2, 1.6, "Original\nimage", GREY_COLORS, h=0.8)
+    box(3.4, y2, 2.4, "96 × 96 patches around\nthe predicted edges", NEW_COLORS, h=0.8, size=8)
+    box(6.4, y2, 1.8, "Refiner", NEW_COLORS, h=0.8)
+    box(9.35, y2, 1.6, "Alpha matte at\nfull resolution", GREY_COLORS, h=0.8, size=8)
+    arrow(1.75, y2, 2.2, y2, color=NEW_COLORS[1])
+    arrow(4.6, y2, 5.5, y2, color=NEW_COLORS[1])
+    arrow(7.3, y2, 8.55, y2, color=NEW_COLORS[1])
+    arrow(7.3, y1 - 0.4, 6.6, y2 + 0.4, color=NEW_COLORS[1])
+    ax.text(7.25, (y1 + y2) / 2 - 0.05, "matte and features\nresampled onto\neach patch", ha="left", va="center",
+            fontsize=7, color=NEW_COLORS[1])
+    ax.text(5.2, 5.35, "M1", ha="center", fontsize=9.5, color=DEC_COLORS[1], weight="bold")
+    ax.text(5.2, 1.75, "Added in M2", ha="center", fontsize=9.5, color=NEW_COLORS[1], weight="bold")
+    fig.savefig(path)
+    plt.close(fig)
+
+
 STUDY = ("unet", "u2net", "effunet", "s1", "s2", "m1", "m2")
 SET_COLORS = {"p500p": "#2a78d6", "p500np": "#eb6834"}
 
 
-STEPS = ("effunet", "s1", "s2", "m1", "m2")       # the networks of the study, each building on the previous one
-STEP_LABELS = {"effunet": "EfficientNet\nU-Net", "s1": "S1\n+ ConvNeXt", "s2": "S2\n+ new decoder",
+STEPS = ("effunet", "s1", "s2", "m1", "m2")       # the architectures of the study, each building on the previous one
+STEP_LABELS = {"effunet": "EfficientNet\nU-Net", "s1": "S1\n+ ConvNeXt", "s2": "S2\n+ decoder",
                "m1": "M1\n+ matting", "m2": "M2\n+ refiner"}
 PART_COLORS = {"band": "#6250d6", "rest": "#1baf7a"}
 
 
 def progression(summaries, path):
-    """the SAD of each network of the study on both test sets, in the order in which the networks build on each other,
+    """the SAD of each architecture of the study on both test sets, in the order in which the architectures build on each other,
     from summaries = {model: evaluate_full summary}"""
     steps = [m for m in STEPS if m in summaries]
     x = np.arange(len(steps))
@@ -161,7 +257,7 @@ def progression(summaries, path):
 
 
 def error_split(summaries, path):
-    """where the error of each network of the study lies, with its SAD split into the part inside the transition band of
+    """where the error of each architecture of the study lies, with its SAD split into the part inside the transition band of
     the ground-truth trimap (SAD-T) and the part away from the edges, on both test sets"""
     steps = [m for m in STEPS if m in summaries]
     x = np.arange(len(steps))
@@ -172,7 +268,7 @@ def error_split(summaries, path):
         ax.bar(x, band, 0.6, color=PART_COLORS["band"], edgecolor="white", lw=1, label="Error on the edge band (SAD-T)")
         ax.bar(x, rest, 0.6, bottom=band, color=PART_COLORS["rest"], edgecolor="white", lw=1,
                label="Error away from the edges")
-        ax.set_xticks(x, [STEP_LABELS[m].split("\n")[0] for m in steps])
+        ax.set_xticks(x, [STEP_LABELS[m] for m in steps], fontsize=7.5)
         ax.set_title(summaries[steps[0]][key]["set"], color=INK, fontsize=10)
         ax.grid(axis="x", visible=False)
     axes[0].set_ylabel("SAD (lower is better)")

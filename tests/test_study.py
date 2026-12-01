@@ -95,4 +95,4 @@ def test_notebooks(full, tmp_path):
         s = json.load(open(beyond / "study" / f"{name}_full_summary.json"))
         assert s["model"] == "m2" and s["p500np"]["images"] == 6
     assert (beyond / "eval" / "s2_summary.json").exists()
-    assert all((beyond / "images" / f).exists() for f in ("sad_by_network.png", "error_split.png", "m1_vs_m2.png", "edges.png"))
+    assert all((beyond / "images" / f).exists() for f in ("sad_by_architecture.png", "error_split.png", "m1_vs_m2.png", "edges.png"))
