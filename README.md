@@ -1,6 +1,6 @@
 # From Binary Masks to Alpha Mattes for Sharper Portrait Cut-outs
 
-This is an ongoing research project, so the results below are those obtained so far, and this page will grow as the work continues.
+This is an ongoing project, so the results below are those obtained so far, and this page will grow as the work continues.
 
 The project builds on [A Lightweight EfficientNet U-Net for Background Removal](https://github.com/YounesToukal/efficientnet-unet-background-removal), in which a small network pretrained on ImageNet removes the background of portraits by predicting a binary mask at 320 × 320 and reaches an IoU of 0.982 on P3M-10k [1]. Such a high score, however, hides what matters most in a cut-out. At 320 × 320, the best networks differ by less than 0.003 IoU, while the errors that a viewer notices lie along the edges of the person, in the hair and at the original resolution of the photo, where a binary mask cannot describe the pixels that the person only partly covers.
 
